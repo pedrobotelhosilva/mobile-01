@@ -45,12 +45,32 @@ class _WeatherHomePageState extends State<WeatherHomePage> {
   ];
 
   final PageController _pageController = PageController();
+  final TextEditingController _searchController = TextEditingController();
   int _selectedIndex = 0;
+  String _locationText = '';
 
   @override
   void dispose() {
     _pageController.dispose();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchPressed() {
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      _locationText = _searchController.text.trim();
+    });
+  }
+
+  void _onGeolocationPressed() {
+    FocusScope.of(context).unfocus();
+    _searchController.clear();
+
+    setState(() {
+      _locationText = 'Geolocation';
+    });
   }
 
   void _onTabSelected(int index) {
@@ -70,7 +90,11 @@ class _WeatherHomePageState extends State<WeatherHomePage> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 12,
-        title: const ResponsiveSearchBar(),
+        title: ResponsiveSearchBar(
+          controller: _searchController,
+          onSearchPressed: _onSearchPressed,
+          onGeolocationPressed: _onGeolocationPressed,
+        ),
       ),
       body: PageView(
         controller: _pageController,
@@ -80,7 +104,11 @@ class _WeatherHomePageState extends State<WeatherHomePage> {
           });
         },
         children: [
-          for (final tab in tabs) TabContent(title: tab.label),
+          for (final tab in tabs)
+            TabContent(
+              title: tab.label,
+              locationText: _locationText,
+            ),
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -101,7 +129,16 @@ class _WeatherHomePageState extends State<WeatherHomePage> {
 }
 
 class ResponsiveSearchBar extends StatelessWidget {
-  const ResponsiveSearchBar({super.key});
+  const ResponsiveSearchBar({
+    required this.controller,
+    required this.onSearchPressed,
+    required this.onGeolocationPressed,
+    super.key,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onSearchPressed;
+  final VoidCallback onGeolocationPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +148,7 @@ class ResponsiveSearchBar extends StatelessWidget {
           children: [
             Expanded(
               child: TextField(
+                controller: controller,
                 decoration: InputDecoration(
                   hintText: 'Search location',
                   prefixIcon: const Icon(Icons.search),
@@ -123,12 +161,19 @@ class ResponsiveSearchBar extends StatelessWidget {
                   ),
                 ),
                 textInputAction: TextInputAction.search,
+                onSubmitted: (_) => onSearchPressed(),
               ),
             ),
             const SizedBox(width: 8),
             IconButton.filledTonal(
+              tooltip: 'Search',
+              onPressed: onSearchPressed,
+              icon: const Icon(Icons.search),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
               tooltip: 'Use current location',
-              onPressed: () {},
+              onPressed: onGeolocationPressed,
               icon: const Icon(Icons.my_location),
             ),
           ],
@@ -141,13 +186,17 @@ class ResponsiveSearchBar extends StatelessWidget {
 class TabContent extends StatelessWidget {
   const TabContent({
     required this.title,
+    required this.locationText,
     super.key,
   });
 
   final String title;
+  final String locationText;
 
   @override
   Widget build(BuildContext context) {
+    final displayText = locationText.isEmpty ? title : '$title\n$locationText';
+
     return SafeArea(
       child: Center(
         child: Padding(
@@ -155,7 +204,7 @@ class TabContent extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              title,
+              displayText,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.displayMedium,
             ),
